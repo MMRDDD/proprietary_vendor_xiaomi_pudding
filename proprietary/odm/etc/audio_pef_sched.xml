@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<audio_pef_sched>
+    <PerformanceLevels>
+        <!-- 系统CPU核心数 -->
+        <CPUCores>8</CPUCores>
+        <!-- 高性能调度级别 - 3中 -->
+        <Level id="AUDIO_SCENE_LOW_LATENCY_RING_ACTIVE">
+            <PerfLock duration="-1" lvl="3">
+                <!-- OpCode: 短时拉取部分3，4核心增加容错 -->
+                <Plkmsg type="MPCTLV3_MIN_ONLINE_CPU_CLUSTER_BIG" opcode="0x41000000" value="6" />
+                <!-- OpCode: 影响cfs任务设置mvp -->
+                <Plkmsg type="MPCTLV3_SCHED_LOW_LATENCY" opcode="0x40CD0000" value="0" />
+                <!-- 针对cfs进程，配置wakeup_idle的任务唤醒时会优先选择idle的cpu放置 -->
+                <Plkmsg type="MPCTLV3_SCHED_WAKE_UP_IDLE" opcode="0x40CF0000" value="0" />
+            </PerfLock>
+        </Level>
+
+        <Level id="AUDIO_SCENE_MMAP_ACTIVE">
+            <PerfLock duration="-1" lvl="3">
+                <!-- OpCode: 短时拉取部分3，4核心增加容错 -->
+                <Plkmsg type="MPCTLV3_MIN_ONLINE_CPU_CLUSTER_BIG" opcode="0x41000000" value="6" />
+                <!-- OpCode: 影响cfs任务设置mvp -->
+                <Plkmsg type="MPCTLV3_SCHED_LOW_LATENCY" opcode="0x40CD0000" value="0" />
+                <!-- 针对cfs进程，配置wakeup_idle的任务唤醒时会优先选择idle的cpu放置 -->
+                <Plkmsg type="MPCTLV3_SCHED_WAKE_UP_IDLE" opcode="0x40CF0000" value="0" />
+            </PerfLock>
+        </Level>
+
+        <Level id="AUDIO_SCENE_XRUN_BOOST_ACTIVE">
+            <PerfLock duration="500" lvl="3">
+                <!-- OpCode: 短时拉取部分3，4核心增加容错 -->
+                <Plkmsg type="MPCTLV3_MIN_ONLINE_CPU_CLUSTER_BIG" opcode="0x41000000" value="8" />
+                <!-- OpCode: 影响cfs任务设置mvp -->
+                <Plkmsg type="MPCTLV3_SCHED_LOW_LATENCY" opcode="0x40CD0000" value="0" />
+                <!-- 针对cfs进程，配置wakeup_idle的任务唤醒时会优先选择idle的cpu放置 -->
+                <Plkmsg type="MPCTLV3_SCHED_WAKE_UP_IDLE" opcode="0x40CF0000" value="0" />
+            </PerfLock>
+        </Level>
+
+    </PerformanceLevels>
+</audio_pef_sched>
