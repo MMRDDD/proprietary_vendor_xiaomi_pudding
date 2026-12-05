@@ -740,8 +740,11 @@ PRODUCT_COPY_FILES += \
     vendor/xiaomi/pudding/proprietary/odm/etc/display/qdcm_calib_data_xiaomi_p3_42_02_0a_vhm_mode_dsc_dsi_panel.json:$(TARGET_COPY_OUT_ODM)/etc/display/qdcm_calib_data_xiaomi_p3_42_02_0a_vhm_mode_dsc_dsi_panel.json \
     vendor/xiaomi/pudding/proprietary/odm/etc/dolby/dax-default-spatializer.xml:$(TARGET_COPY_OUT_ODM)/etc/dolby/dax-default-spatializer.xml \
     vendor/xiaomi/pudding/proprietary/odm/etc/dolby/dax-default.xml:$(TARGET_COPY_OUT_ODM)/etc/dolby/dax-default.xml \
+    vendor/xiaomi/pudding/proprietary/odm/etc/init/android.hardware.security.keymint-service.strongbox-thales.rc:$(TARGET_COPY_OUT_ODM)/etc/init/android.hardware.security.keymint-service.strongbox-thales.rc \
+    vendor/xiaomi/pudding/proprietary/odm/etc/init/android.hardware.weaver-service.thales.rc:$(TARGET_COPY_OUT_ODM)/etc/init/android.hardware.weaver-service.thales.rc \
     vendor/xiaomi/pudding/proprietary/odm/etc/init/nfc-service-st.rc:$(TARGET_COPY_OUT_ODM)/etc/init/nfc-service-st.rc \
     vendor/xiaomi/pudding/proprietary/odm/etc/me_config.xml:$(TARGET_COPY_OUT_ODM)/etc/me_config.xml \
+    vendor/xiaomi/pudding/proprietary/odm/etc/permissions/android.hardware.strongbox_keystore-thales.xml:$(TARGET_COPY_OUT_ODM)/etc/permissions/android.hardware.strongbox_keystore-thales.xml \
     vendor/xiaomi/pudding/proprietary/odm/etc/sensors/config/5cm_blue.png:$(TARGET_COPY_OUT_ODM)/etc/sensors/config/5cm_blue.png \
     vendor/xiaomi/pudding/proprietary/odm/etc/sensors/config/5cm_gray.png:$(TARGET_COPY_OUT_ODM)/etc/sensors/config/5cm_gray.png \
     vendor/xiaomi/pudding/proprietary/odm/etc/sensors/config/5cm_green.png:$(TARGET_COPY_OUT_ODM)/etc/sensors/config/5cm_green.png \
@@ -806,6 +809,7 @@ PRODUCT_COPY_FILES += \
     vendor/xiaomi/pudding/proprietary/odm/etc/sensors/config/sx937x_0.json:$(TARGET_COPY_OUT_ODM)/etc/sensors/config/sx937x_0.json \
     vendor/xiaomi/pudding/proprietary/odm/etc/sensors/config/sx937x_reg_0.json:$(TARGET_COPY_OUT_ODM)/etc/sensors/config/sx937x_reg_0.json \
     vendor/xiaomi/pudding/proprietary/odm/etc/sensors/config/vi5300_tof_0.json:$(TARGET_COPY_OUT_ODM)/etc/sensors/config/vi5300_tof_0.json \
+    vendor/xiaomi/pudding/proprietary/odm/etc/st54l_conf.txt:$(TARGET_COPY_OUT_ODM)/etc/st54l_conf.txt \
     vendor/xiaomi/pudding/proprietary/odm/etc/surfaceflinger/dolby_vision.cfg:$(TARGET_COPY_OUT_ODM)/etc/surfaceflinger/dolby_vision.cfg \
     vendor/xiaomi/pudding/proprietary/odm/etc/thermal-4k.conf:$(TARGET_COPY_OUT_ODM)/etc/thermal-4k.conf \
     vendor/xiaomi/pudding/proprietary/odm/etc/thermal-arvr.conf:$(TARGET_COPY_OUT_ODM)/etc/thermal-arvr.conf \
@@ -927,6 +931,7 @@ PRODUCT_COPY_FILES += \
     vendor/xiaomi/pudding/proprietary/odm/firmware/cs35l43-dsp1-spk-prot.wmfw:$(TARGET_COPY_OUT_ODM)/firmware/cs35l43-dsp1-spk-prot.wmfw \
     vendor/xiaomi/pudding/proprietary/odm/firmware/pudding_syna_thp_config.ini:$(TARGET_COPY_OUT_ODM)/firmware/pudding_syna_thp_config.ini \
     vendor/xiaomi/pudding/proprietary/odm/firmware/pudding_test_limits_S3910P.csv:$(TARGET_COPY_OUT_ODM)/firmware/pudding_test_limits_S3910P.csv \
+    vendor/xiaomi/pudding/proprietary/odm/firmware/st54l_fw.bin:$(TARGET_COPY_OUT_ODM)/firmware/st54l_fw.bin \
     vendor/xiaomi/pudding/proprietary/odm/firmware/synaptics_spi_pudding.img:$(TARGET_COPY_OUT_ODM)/firmware/synaptics_spi_pudding.img \
     vendor/xiaomi/pudding/proprietary/odm/firmware_oemvm/oemvm/boot/oemvm.elf:$(TARGET_COPY_OUT_ODM)/firmware_oemvm/oemvm/boot/oemvm.elf \
     vendor/xiaomi/pudding/proprietary/odm/firmware_oemvm/oemvm/oemvm.dtbo:$(TARGET_COPY_OUT_ODM)/firmware_oemvm/oemvm/oemvm.dtbo \
@@ -1101,11 +1106,17 @@ PRODUCT_PACKAGES += \
     libSEESalt \
     libSNPESample \
     libUSTANative \
+    lib_android_keymaster_keymint_utils_V3_prebuilt \
     libcamera2ndk_vendor \
     libcameraobserver \
     libcameraopt \
+    libcppbor_external_prebuilt \
+    libcppbor_prebuilt \
+    libcppcose_rkp_prebuilt \
     libdng_sdk-pudding \
     libheichal_qcom \
+    libkeymaster_messages_prebuilt \
+    libkeymaster_portable_prebuilt \
     libmialgo \
     libnova \
     libopencl_loader \
@@ -1113,6 +1124,7 @@ PRODUCT_PACKAGES += \
     libopencv_imgproc \
     libproj_qmot_tracker \
     libproj_sot \
+    libsoft_attestation_cert_prebuilt \
     libDLDPP_skel \
     libHexlpQnnHtp \
     libHexlpQnnSystem \
@@ -1458,6 +1470,7 @@ PRODUCT_PACKAGES += \
     com.xiaomi.stubv1.chi \
     com.xiaomi.xmdevprotection.tokmd \
     com.xiaomi.xmxmessage2center \
+    ese_weaver_thales \
     camera.qcom.core \
     camera.qcom.sm8850 \
     camera.qcom \
@@ -1608,6 +1621,9 @@ PRODUCT_PACKAGES += \
     libipebpsstriping480 \
     libiqdbgmgr \
     libisphwsetting \
+    libjc_keymint-thales \
+    libjc_keymint_transport-thales \
+    libjc_weaver_transport \
     liblocalFlickerDet \
     libmage \
     libmctfengine_stub \
@@ -1719,6 +1735,7 @@ PRODUCT_PACKAGES += \
     vendor.xiaomi.hardware.bgservice@1.0 \
     vendor.xiaomi.hardware.camera.mivimessage-V1-impl \
     vendor.xiaomi.hardware.camera.mivimessage-V1-ndk \
+    vendor.xiaomi.hardware.miauthsecretd-V1-ndk \
     vendor.xiaomi.hardware.postprocservice-V1-impl \
     vendor.xiaomi.hardware.postprocservice-V1-ndk \
     odm_lib_rfsa_adsp_libCalculator_skel_so \
@@ -1745,9 +1762,14 @@ PRODUCT_PACKAGES += \
     odm_lib_rfsa_adsp_libmialgo_tracker_cdsp_skel_so \
     odm_lib_rfsa_adsp_libmlawbpostproc_dsp_skel_so \
     xiaomi-modem-common \
+    android.hardware.security.keymint-service.strongbox-thales.xml \
+    android.hardware.security.sharedsecret-service.strongbox-thales.xml \
+    android.hardware.weaver-service.thales.xml \
     nfc-service-st.xml \
     init.kernel.post_boot-memory \
     android.hardware.nfc-service-st \
+    android.hardware.security.keymint-service.strongbox-thales \
+    android.hardware.weaver-service.thales \
     misensor_camera \
     vendor.qti.camera.provider-service_64 \
     vendor.xiaomi.sensor.citsensorservice.aidl \
