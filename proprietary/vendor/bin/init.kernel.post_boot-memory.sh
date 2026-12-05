@@ -31,44 +31,59 @@
 #=============================================================================
 
 function configure_zram_parameters() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
-
-	low_ram=`getprop ro.config.low_ram`
-
-
-	let RamSizeGB="( $MemTotal / 1048576 ) + 1"
-	diskSizeUnit=M
-	# Zram disk - 75%
-	let zRamSizeMB="( $RamSizeGB * 1024 ) * 3 / 4"
-
-	# use MB avoid 32 bit overflow
-	if [ $zRamSizeMB -gt 6144 ]; then
-		let zRamSizeMB=6144
+	if [ ! -e /sys/block/zram0/comp_algorithm ] || [ ! -e /sys/block/zram0/disksize ]; then
+		log -t ZRAM -p e "zram0 未就绪，跳过交换空间初始化"
+		return 1
 	fi
 
-	# And enable lz4 zram compression for Go targets.
-	if [ "$low_ram" == "true" ]; then
-		echo lz4 > /sys/block/zram0/comp_algorithm
+	if echo zstdp > /sys/block/zram0/comp_algorithm; then
+		zram_algorithm=zstdp
+		log -t ZRAM -p i "使用 zstdp 压缩算法"
+	elif echo zstd > /sys/block/zram0/comp_algorithm; then
+		zram_algorithm=zstd
+		log -t ZRAM -p i "zstdp 不可用，使用 zstd 压缩算法"
+	else
+		log -t ZRAM -p e "zstdp 和 zstd 均不可用，跳过交换空间初始化"
+		return 1
 	fi
 
-	if [ -f /sys/block/zram0/disksize ]; then
-		if [ -f /sys/block/zram0/use_dedup ]; then
-			echo 1 > /sys/block/zram0/use_dedup
-		fi
-		echo "$zRamSizeMB""$diskSizeUnit" > /sys/block/zram0/disksize
+	if [ -f /sys/block/zram0/use_dedup ]; then
+		echo 1 > /sys/block/zram0/use_dedup
+	fi
 
-		# ZRAM may use more memory than it saves if SLAB_STORE_USER
-		# debug option is enabled.
-		if [ -e /sys/kernel/slab/zs_handle ]; then
-			echo 0 > /sys/kernel/slab/zs_handle/store_user
-		fi
-		if [ -e /sys/kernel/slab/zspage ]; then
-			echo 0 > /sys/kernel/slab/zspage/store_user
+	if ! echo 17179869184 > /sys/block/zram0/disksize; then
+		if [ "$zram_algorithm" != "zstdp" ]; then
+			log -t ZRAM -p e "设置 zram0 为 16 GiB 失败"
+			return 1
 		fi
 
-		mkswap /dev/block/zram0
-		swapon /dev/block/zram0 -p 32758
+		log -t ZRAM -p w "zstdp 初始化失败，切换到 zstd 并重试一次"
+		if ! echo zstd > /sys/block/zram0/comp_algorithm; then
+			log -t ZRAM -p e "切换到 zstd 压缩算法失败"
+			return 1
+		fi
+		zram_algorithm=zstd
+		if ! echo 17179869184 > /sys/block/zram0/disksize; then
+			log -t ZRAM -p e "使用 zstd 重试设置 zram0 为 16 GiB 仍然失败"
+			return 1
+		fi
+	fi
+
+	# SLAB_STORE_USER 会增加 zram 的句柄和页元数据开销。
+	if [ -e /sys/kernel/slab/zs_handle ]; then
+		echo 0 > /sys/kernel/slab/zs_handle/store_user
+	fi
+	if [ -e /sys/kernel/slab/zspage ]; then
+		echo 0 > /sys/kernel/slab/zspage/store_user
+	fi
+
+	if ! mkswap /dev/block/zram0; then
+		log -t ZRAM -p e "为 zram0 创建交换签名失败"
+		return 1
+	fi
+	if ! swapon /dev/block/zram0 -p 32758; then
+		log -t ZRAM -p e "启用 zram0 交换空间失败"
+		return 1
 	fi
 }
 
