@@ -686,7 +686,7 @@ dualBokehPreview=FALSE
 # Sign: 0=real 8K, 1=fake 8K
 # Size: 5=720P, 6=1080P, 8=4K, 3001=8K
 # Fps: 24=24fps, 30=30fps, 60=60fps, 120=120fps
-VideoSizeCustom=0@3001@30|0@8@60
+VideoSizeCustom=0@3001@30|0@8@60|0@8@120
 
 #WA for overflow while zooming
 #DisableEarlyPCROnZoomCase=TRUE
