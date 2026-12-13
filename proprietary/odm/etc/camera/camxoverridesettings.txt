@@ -486,8 +486,8 @@ SelectTuningDataByRegion=TRUE
 NeedCNTuningDataRegion=HK|TW|MO|JP|MM|TH|KH|LA|VN|PH|MY|SG|BN|ID|TL|IN|KR
 
 #HLG:100  HDR10:010  HDR10+:001  HLG|HDR10:110  HLG|HDR10+:101
-VideoHdrAvailableConfigurations=100:1080P@30|100:1080P@60|100:4K@24|100:4K@30|100:4K@60
-VideoHdrAvailableConfigurationsForFontCamera=100:1080P@30|100:1080P@60|100:4K@30
+VideoHdrAvailableConfigurations=101:1080P@30|101:1080P@60|101:4K@24|101:4K@30|101:4K@60
+VideoHdrAvailableConfigurationsForFontCamera=101:1080P@30|101:1080P@60|101:4K@30
 
 #bit[3]=liveshot bit[2]=PreviewEffect  bit[1]=SAT  bit[0]=VideoHDR
 allLensDolbySupport=TRUE;
