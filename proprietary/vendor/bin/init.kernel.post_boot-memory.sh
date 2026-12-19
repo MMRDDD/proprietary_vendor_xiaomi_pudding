@@ -30,130 +30,97 @@
 # ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #=============================================================================
 
+thp=/sys/kernel/mm/transparent_hugepage
+khugepaged=$thp/khugepaged
+
+function write_node() {
+	if ! echo "$2" > "$1"; then
+		log -p e -t pudding-memory "无法向 $1 写入 $2"
+		return 1
+	fi
+}
+
 function configure_read_ahead_kb_values() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
-
-	dmpts=$(ls /sys/block/*/queue/read_ahead_kb | grep -e dm -e mmc -e sd)
-	# dmpts holds below read_ahead_kb nodes if exists:
-	# /sys/block/dm-0/queue/read_ahead_kb to /sys/block/dm-10/queue/read_ahead_kb
-	# /sys/block/sda/queue/read_ahead_kb to /sys/block/sdh/queue/read_ahead_kb
-
-	# Set 128 for <= 4GB &
-	# set 512 for >= 5GB targets.
-	if [ $MemTotal -le 4194304 ]; then
-		ra_kb=128
-	else
-		ra_kb=512
-	fi
-	if [ -f /sys/block/mmcblk0/bdi/read_ahead_kb ]; then
-		echo $ra_kb > /sys/block/mmcblk0/bdi/read_ahead_kb
-	fi
-	if [ -f /sys/block/mmcblk0rpmb/bdi/read_ahead_kb ]; then
-		echo $ra_kb > /sys/block/mmcblk0rpmb/bdi/read_ahead_kb
-	fi
-	for dm in $dmpts; do
-		if [ `cat $(dirname $dm)/../removable` -eq 0 ]; then
-			echo $ra_kb > $dm
+	for bdi in /sys/block/mmcblk0/bdi /sys/block/mmcblk0rpmb/bdi; do
+		if [ -f "$bdi/read_ahead_kb" ]; then
+			write_node "$bdi/read_ahead_kb" 128
+		fi
+	done
+	for block in /sys/block/dm-* /sys/block/mmcblk* /sys/block/sd*; do
+		if [ -f "$block/queue/read_ahead_kb" ] && [ "$(cat "$block/removable")" = 0 ]; then
+			write_node "$block/queue/read_ahead_kb" 128
 		fi
 	done
 }
 
 function configure_thp() {
-	## Goal is to allow all allocations to use THP whilst minimizing allocaiton delays
-	# Allow all eligibe page faults to use THP
-	echo always > /sys/kernel/mm/transparent_hugepage/enabled
-	# Prevent page faults on THP-elgible VMAs from causing reclaim or compaction
-	echo never > /sys/kernel/mm/transparent_hugepage/defrag
-
-	## Goal is to make khugepaged as inert as possible using the below settings
-	# Prevent khugepaged from doing reclaim or compaction
-	echo 0 > /sys/kernel/mm/transparent_hugepage/khugepaged/defrag
-	# Minimize the number of pages that khugepaged will scan
-	echo 1 > /sys/kernel/mm/transparent_hugepage/khugepaged/pages_to_scan
-	# Maximize the amount of time that khugepaged is asleep for
-	echo 4294967295 > /sys/kernel/mm/transparent_hugepage/khugepaged/scan_sleep_millisecs
-	echo 4294967295 > /sys/kernel/mm/transparent_hugepage/khugepaged/alloc_sleep_millisecs
-	# Restrict khugepaged promotions as much as possible. Only allow khugepaged to promote
-	# if all pages in a VMA are (1) not invalid PTEs, (2) not swapped out PTEs, (3) not
-	# shared PTEs.
-	echo 0 > /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_none
-	echo 0 > /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_swap
-	echo 0 > /sys/kernel/mm/transparent_hugepage/khugepaged/max_ptes_shared
+	mode=madvise
+	if ! read -r key total unit < /proc/meminfo || [ "$key" != MemTotal: ] || [ "$unit" != kB ]; then
+		log -p e -t pudding-memory "无法读取 MemTotal，透明大页使用 madvise"
+	elif [ "$total" -ge 10485760 ]; then
+		mode=always
+	fi
+	write_node "$thp/enabled" "$mode"
+	write_node "$thp/defrag" always
+	write_node "$thp/shmem_enabled" within_size
+	for size in 16 32 64 128 256 512 1024 2048; do
+		for knob in enabled shmem_enabled; do
+			node=$thp/hugepages-${size}kB/$knob
+			if [ -f "$node" ]; then
+				write_node "$node" inherit
+			fi
+		done
+	done
+	write_node "$thp/use_zero_page" 1
+	write_node "$khugepaged/defrag" 1
+	write_node "$khugepaged/max_ptes_none" 8
+	write_node "$khugepaged/max_ptes_swap" 64
+	write_node "$khugepaged/max_ptes_shared" 511
+	write_node "$khugepaged/pages_to_scan" 65536
+	write_node "$khugepaged/alloc_sleep_millisecs" 100
+	write_node "$khugepaged/scan_sleep_millisecs" 100
 }
 
-function configure_vm_params() {
-	MemTotalStr=`cat /proc/meminfo | grep MemTotal`
-	MemTotal=${MemTotalStr:16:8}
-	let RamSizeGB="( $MemTotal / 1048576 ) + 1"
-	DeviceName=`getprop ro.product.device`
-
-	# Set the min_free_kbytes and watermark_scale_factor
-	if [ $RamSizeGB -gt 12 ] && [ $RamSizeGB -le 16 ]; then
-		if [ "$DeviceName" == "nezha" ] || [ "$DeviceName" == "popsicle" ] || [ "$DeviceName" == "pudding" ] || [ "$DeviceName" == "pandora" ] || [ "$DeviceName" == "myron" ] || [ "$DeviceName" == "songyuan" ] || [ "$DeviceName" == "byron" ]; then
-			# 16GB
-			MinFreeKbytes=13252
-			WatermarkScale=37
-		else
-			# 16GB
-			MinFreeKbytes=11584
-			WatermarkScale=30
+function scan_after_unlock() {
+	# 计数读取失败或扫描停滞时也要恢复休眠，避免持续占用 CPU。
+	trap 'write_node "$khugepaged/scan_sleep_millisecs" 6000' EXIT
+	trap 'exit 1' HUP INT TERM
+	sleep 15 || return 1
+	fast_scan=0
+	SECONDS=0
+	while [ "$SECONDS" -lt 30 ]; do
+		if ! read -r scans < "$khugepaged/full_scans" || [[ "$scans" != +([0-9]) ]]; then
+			log -p e -t pudding-memory "无法读取有效的 full_scans"
+			return 1
 		fi
-	elif [ $RamSizeGB -gt 8 ] && [ $RamSizeGB -le 12 ]; then
-        	if [ "$DeviceName" == "nezha" ] || [ "$DeviceName" == "popsicle" ] || [ "$DeviceName" == "pudding" ] || [ "$DeviceName" == "pandora" ] || [ "$DeviceName" == "myron" ] || [ "$DeviceName" == "songyuan" ] || [ "$DeviceName" == "byron" ]; then
-			# 12GB
-			MinFreeKbytes=13252
-			WatermarkScale=47
-		else
-			# 12GB
-			MinFreeKbytes=11584
-			WatermarkScale=30
+		if [ "$scans" -ge 6 ]; then
+			return 0
 		fi
-        elif [ $RamSizeGB -gt 6 ] && [ $RamSizeGB -le 8 ]; then
-		# 8GB
-			if [ "$DeviceName" == "shuntian" ];then
-				MinFreeKbytes=11584
-				WatermarkScale=65
-			else
-				MinFreeKbytes=11584
-				WatermarkScale=40
-                        fi
-	elif [ $RamSizeGB -gt 3 ] && [ $RamSizeGB -le 6 ]; then
-		# 4GB, 6GB
-		MinFreeKbytes=8192
-		WatermarkScale=50
-	elif [ $RamSizeGB -gt 1 ] && [ $RamSizeGB -le 3 ]; then
-		# 2GB, 3GB
-		MinFreeKbytes=5792
-		WatermarkScale=50
-	else
-		# 1GB
-		MinFreeKbytes=4096
-		WatermarkScale=60
-	fi
-
-	echo $MinFreeKbytes  > /proc/sys/vm/min_free_kbytes
-	echo $WatermarkScale > /proc/sys/vm/watermark_scale_factor
-	# We store min_free_kbytes into a vendor property so that the PASR
-	# HAL can read and set the value for it.
-	setprop vendor.memory.min_free_kbytes $MinFreeKbytes
+		if [ "$fast_scan" -eq 0 ]; then
+			write_node "$khugepaged/scan_sleep_millisecs" 0 || return 1
+			fast_scan=1
+		fi
+		sleep 1 || return 1
+	done
+	log -p w -t pudding-memory "快速扫描达到 30 秒上限"
 }
 
 function configure_memory_parameters() {
-	# Set Memory parameters.
-
 	configure_read_ahead_kb_values
+	# 切换透明大页会重设 min_free_kbytes，水位必须最后配置。
 	configure_thp
-	# Enabling or disabling thp will reset the value of min_free_kbytes
-	# Call configure_vm_params after THP configuration
-	configure_vm_params
-
-	echo 100 > /proc/sys/vm/swappiness
-
-	# Disable periodic kcompactd wakeups. We do not use THP, so having many
-	# huge pages is not as necessary.
-	echo 0 > /proc/sys/vm/compaction_proactiveness
-
+	write_node /sys/kernel/mm/lru_gen/enabled Y
+	write_node /sys/kernel/mm/lru_gen/min_ttl_ms 1000
+	write_node /proc/sys/vm/swappiness 100
+	write_node /proc/sys/vm/compaction_proactiveness 20
+	write_node /proc/sys/vm/dirty_ratio 5
+	write_node /proc/sys/vm/dirty_background_ratio 2
+	write_node /proc/sys/vm/dirtytime_expire_seconds 60
+	write_node /proc/sys/vm/min_free_kbytes 65536
+	write_node /proc/sys/vm/watermark_scale_factor 200
+	# 系统 init 在启动 lmkd 前将该值清零。
+	write_node /proc/sys/vm/watermark_boost_factor 15000
+	setprop vendor.memory.min_free_kbytes 65536
 
 	if [ -f /sys/devices/soc0/soc_id ]; then
 		platformid=`cat /sys/devices/soc0/soc_id`
@@ -176,23 +143,10 @@ function configure_memory_parameters() {
 			echo 51200 > /sys/class/kgsl/kgsl/max_reclaim_limit
 		fi
 	fi
-
-	extra_free_kbytes_backup_enable=`getprop persist.vendor.spc.mi_extra_free_enable`
-	MIN_PERCPU_PAGELIST_HIGH_FRACTION=8
-
-	if [ "true" = ${extra_free_kbytes_backup_enable} ]; then
-		echo 10 > /proc/sys/vm/watermark_scale_factor
-		echo `cat /proc/sys/vm/min_free_kbytes` " 10 -1" > /sys/kernel/mi_wmark/extra_free_kbytes
-		cat /proc/sys/vm/lowmem_reserve_ratio > /proc/sys/vm/lowmem_reserve_ratio
-
-		percpu_pagelist_high_fraction=`cat /proc/sys/vm/percpu_pagelist_high_fraction`
-		new_percpu_pagelist_high_fraction=${percpu_pagelist_high_fraction}
-		[ ${percpu_pagelist_high_fraction} -lt ${MIN_PERCPU_PAGELIST_HIGH_FRACTION} ] && new_percpu_pagelist_high_fraction=${MIN_PERCPU_PAGELIST_HIGH_FRACTION}
-		let new_percpu_pagelist_high_fraction++
-		echo ${new_percpu_pagelist_high_fraction} > /proc/sys/vm/percpu_pagelist_high_fraction
-		# trirgger zone_pcp_update under a same percpu_pagelist_high_fraction
-		echo ${percpu_pagelist_high_fraction} > /proc/sys/vm/percpu_pagelist_high_fraction
-	fi
 }
 
-configure_memory_parameters
+if [ "$1" = scan ]; then
+	scan_after_unlock
+else
+	configure_memory_parameters
+fi
